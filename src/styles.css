@@ -1,0 +1,241 @@
+@import "tailwindcss" source(none);
+@source "../src";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: "Inter Tight", "Cairo", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "Cairo", ui-monospace, monospace;
+  --font-hand: "Caveat Brush", cursive;
+  --font-pixel: "VT323", "JetBrains Mono", monospace;
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 2px);
+  --radius-xl: calc(var(--radius) + 6px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-det-yellow: var(--det-yellow);
+  --color-det-magenta: var(--det-magenta);
+  --color-det-green: var(--det-green);
+  --color-det-cyan: var(--det-cyan);
+  --color-det-red: var(--det-red);
+  --color-warning: var(--warning);
+  --color-success: var(--success);
+  --color-ink: var(--ink);
+  --color-coral: var(--accent);
+}
+
+:root {
+  --radius: 0.25rem;
+  --background: oklch(0.22 0.006 260);
+  --foreground: oklch(0.97 0 0);
+  --card: oklch(0.27 0.006 260);
+  --card-foreground: oklch(0.97 0 0);
+  --popover: oklch(0.27 0.006 260);
+  --popover-foreground: oklch(0.97 0 0);
+  --primary: oklch(0.86 0.16 85);
+  --primary-foreground: oklch(0.16 0 0);
+  --secondary: oklch(0.32 0.006 260);
+  --secondary-foreground: oklch(0.97 0 0);
+  --muted: oklch(0.3 0.006 260);
+  --muted-foreground: oklch(0.74 0.005 260);
+  --accent: oklch(0.68 0.25 320);
+  --accent-foreground: oklch(1 0 0);
+  --destructive: oklch(0.63 0.22 20);
+  --destructive-foreground: oklch(0.98 0 0);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 16%);
+  --ring: oklch(0.86 0.16 85);
+  --ink: oklch(0.16 0 0);
+
+  --det-yellow: oklch(0.86 0.16 85);
+  --det-magenta: oklch(0.68 0.25 320);
+  --det-green: oklch(0.8 0.18 150);
+  --det-cyan: oklch(0.74 0.14 230);
+  --det-red: oklch(0.63 0.22 20);
+  --warning: oklch(0.8 0.16 65);
+  --success: oklch(0.8 0.18 150);
+
+  --glow-primary: 0 0 22px color-mix(in oklab, var(--primary) 50%, transparent);
+  --glow-red: 0 0 22px color-mix(in oklab, var(--det-red) 60%, transparent);
+}
+
+@layer base {
+  * { border-color: var(--color-border); }
+  html { scroll-behavior: smooth; }
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  [dir="rtl"] body { font-family: "Cairo", var(--font-sans); }
+  ::selection { background: var(--primary); color: var(--primary-foreground); }
+  .font-mono { font-variant-numeric: tabular-nums; }
+}
+
+@utility hud-grid {
+  background-image:
+    linear-gradient(oklch(1 0 0 / 4%) 1px, transparent 1px),
+    linear-gradient(90deg, oklch(1 0 0 / 4%) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+
+@utility scanlines {
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: repeating-linear-gradient(0deg, transparent 0 2px, oklch(0 0 0 / 18%) 2px 3px);
+  }
+}
+
+@utility scan-sweep {
+  &::before {
+    content: "";
+    position: absolute;
+    left: 0; right: 0; height: 28%;
+    top: -30%;
+    pointer-events: none;
+    z-index: 5;
+    background: linear-gradient(180deg, transparent, color-mix(in oklab, var(--primary) 22%, transparent), transparent);
+    animation: sweep 3.2s linear infinite;
+  }
+}
+
+@utility glow-primary { box-shadow: var(--glow-primary); }
+@utility glow-red { box-shadow: var(--glow-red); }
+@utility text-glow { text-shadow: none; }
+@utility hand-underline {
+  background-image: linear-gradient(transparent 82%, var(--primary) 82%, var(--primary) 92%, transparent 92%);
+}
+@utility cursor-crosshair-hud {
+  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32'><g stroke='%23FFC83D' stroke-width='1.5' fill='none'><circle cx='16' cy='16' r='7'/><path d='M16 2v8M16 22v8M2 16h8M22 16h8'/></g></svg>") 16 16, crosshair;
+}
+
+@keyframes sweep { to { top: 110%; } }
+@keyframes blink { 50% { opacity: 0.25; } }
+@keyframes flicker { 0%,100% { opacity: 1 } 45% { opacity: .55 } 50% { opacity: 1 } 70% { opacity: .8 } }
+@keyframes ping-soft { 0% { transform: scale(1); opacity: .8 } 100% { transform: scale(2.6); opacity: 0 } }
+
+@utility animate-blink { animation: blink 1.2s steps(2) infinite; }
+@utility animate-flicker { animation: flicker 1.4s infinite; }
+@utility animate-ping-soft { animation: ping-soft 1.8s ease-out infinite; }
+
+/* --- Real map (Leaflet) HUD styling --- */
+.leaflet-hud.leaflet-container,
+.leaflet-hud .leaflet-container {
+  background: var(--background) !important;
+  font: inherit;
+  z-index: 0;
+}
+.leaflet-hud .leaflet-tile { background: var(--background); }
+.leaflet-hud .leaflet-tile-pane {
+  filter: brightness(0.72) saturate(0.85) contrast(1.05);
+}
+.leaflet-hud .leaflet-control-attribution {
+  background: color-mix(in srgb, var(--background) 75%, transparent);
+  color: var(--muted-foreground);
+  font-family: var(--font-mono, monospace);
+  font-size: 9px;
+  padding: 0 4px;
+}
+.leaflet-hud .leaflet-control-attribution a { color: var(--muted-foreground); }
+.leaflet-hud .leaflet-marker-icon { background: transparent; border: none; }
+
+@keyframes vt-fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* Leaflet attribution: dark, matches theme */
+.leaflet-container .leaflet-control-attribution {
+  background: color-mix(in oklab, var(--background) 80%, transparent) !important;
+  color: var(--muted-foreground) !important;
+}
+.leaflet-container .leaflet-control-attribution a { color: var(--muted-foreground) !important; }
+.leaflet-container { background: var(--background) !important; }
+
+/* ===== Personal display preferences (Settings page) ===== */
+:root {
+  --scanline-opacity: 0.4;
+  --det-box-w: 2px;
+}
+html[data-density="compact"] body { font-size: 0.875rem; }
+html[data-density="compact"] .p-4 { padding: 0.75rem; }
+html.high-contrast {
+  --background: oklch(0.14 0.004 260);
+  --card: oklch(0.19 0.004 260);
+  --muted-foreground: oklch(0.85 0.005 260);
+  --border: oklch(0.55 0.01 260);
+}
+html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+}
+/* Colorblind-safe detection palettes */
+html[data-palette="deuteranopia"] { --det-green: oklch(0.75 0.15 220); --det-red: oklch(0.7 0.18 40); }
+html[data-palette="protanopia"] { --det-red: oklch(0.75 0.15 220); --det-green: oklch(0.85 0.15 95); }
+html[data-palette="tritanopia"] { --det-yellow: oklch(0.75 0.16 30); --det-cyan: oklch(0.8 0.12 200); }
+
+/* ===== Scrollbars: hidden everywhere, scrolling still works ===== */
+html, body, * {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+*::-webkit-scrollbar,
+*::-webkit-scrollbar-track,
+*::-webkit-scrollbar-thumb,
+*::-webkit-scrollbar-corner,
+*::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+  background: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } #air-unit * { animation: none !important; transition: none !important; } }
+@media print { body:has(.analytics-print) header, body:has(.analytics-print) footer, body:has(.analytics-print) aside, body:has(.analytics-print) .fixed { display: none !important; } .analytics-print { overflow: visible; } .analytics-print .max-h-96 { max-height: none; overflow: visible; } }
+@media print {
+  body.vt-printing-traffic { background: #fff !important; color: #111 !important; }
+  body.vt-printing-traffic * { visibility: hidden !important; }
+  body.vt-printing-traffic .traffic-print-only,
+  body.vt-printing-traffic .traffic-print-only * { visibility: visible !important; }
+  body.vt-printing-traffic .traffic-print-only {
+    display: block !important;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    padding: 24px;
+    background: #fff !important;
+    color: #111 !important;
+  }
+  body.vt-printing-traffic .traffic-print-only * {
+    color: #111 !important;
+    background-color: transparent !important;
+    border-color: #888 !important;
+    box-shadow: none !important;
+  }
+  body.vt-printing-traffic .traffic-print-only img {
+    display: block;
+    max-width: 100%;
+    max-height: 60vh;
+    object-fit: contain;
+  }
+}

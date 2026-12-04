@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1794974934080,
+      "tag": "0000_device_assignments",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1794975104550,
+      "tag": "0001_lock_device_assignments",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795085181087,
+      "tag": "0002_create_contact_submissions",
+      "breakpoints": true
+    }
+  ]
+}
