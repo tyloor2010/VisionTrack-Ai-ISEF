@@ -12,18 +12,6 @@ const modelAssetPath = new URL(
   `${import.meta.env.BASE_URL}models/object-detector/efficientdet_lite0.tflite`,
   scope.location.origin,
 ).href;
-const SMALL_OBJECT_CLASSES = new Set([
-  "cell phone",
-  "cup",
-  "bottle",
-  "book",
-  "laptop",
-  "backpack",
-  "keyboard",
-  "mouse",
-  "remote",
-]);
-
 async function loadFileset() {
   const wasmModuleUrl = new URL("vision_wasm_module_internal.js", wasmBase).href;
   await import(/* @vite-ignore */ wasmModuleUrl);
@@ -35,8 +23,8 @@ async function initialize() {
     const fileset = await loadFileset();
     const options = {
       runningMode: "VIDEO",
-      scoreThreshold: 0.42,
-      maxResults: 12,
+      scoreThreshold: 0.3,
+      maxResults: 15,
     };
 
     try {
@@ -62,6 +50,7 @@ async function initialize() {
     if (typeof OffscreenCanvas !== "undefined") {
       objectDetector.detectForVideo(new OffscreenCanvas(128, 128), performance.now());
     }
+    console.info(`[EfficientDet] Ready with ${delegate}; model: ${modelAssetPath}`);
     scope.postMessage({ type: "ready", delegate });
   } catch (error) {
     objectDetector?.close();
@@ -96,16 +85,27 @@ function mapDetections(
     const category = detection.categories[0];
     if (!box || !category) return [];
     const className = category.categoryName || category.displayName || "object";
-    const minimumScore = SMALL_OBJECT_CLASSES.has(className.toLowerCase()) ? 0.42 : 0.45;
+    const minimumScore = 0.3;
     if (category.score < minimumScore) return [];
     const scaleX = frameWidth / inputWidth;
     const scaleY = frameHeight / inputHeight;
+    const left = Math.max(0, Math.min(frameWidth, (box.originX + offsetX) * scaleX));
+    const top = Math.max(0, Math.min(frameHeight, (box.originY + offsetY) * scaleY));
+    const right = Math.max(
+      left,
+      Math.min(frameWidth, (box.originX + box.width + offsetX) * scaleX),
+    );
+    const bottom = Math.max(
+      top,
+      Math.min(frameHeight, (box.originY + box.height + offsetY) * scaleY),
+    );
+    if (right <= left || bottom <= top) return [];
     return [{
       bbox: {
-        x: (box.originX + offsetX) * scaleX,
-        y: (box.originY + offsetY) * scaleY,
-        width: box.width * scaleX,
-        height: box.height * scaleY,
+        x: left,
+        y: top,
+        width: right - left,
+        height: bottom - top,
       },
       className,
       score: category.score,
@@ -136,6 +136,13 @@ scope.onmessage = async (event) => {
   const { id, bitmap, timestamp, includeCenterCrop, frameWidth, frameHeight } = message;
   try {
     if (!objectDetector) throw new Error("EfficientDet object model is not initialized");
+    if (
+      typeof id !== "number" || !bitmap || bitmap.width <= 0 || bitmap.height <= 0
+      || !Number.isFinite(frameWidth) || !Number.isFinite(frameHeight)
+      || frameWidth <= 0 || frameHeight <= 0
+    ) {
+      throw new Error("Object frame payload is missing a valid bitmap or frame dimensions");
+    }
     const objects = mapDetections(
       objectDetector.detectForVideo(bitmap, timestamp).detections,
       0,
@@ -171,6 +178,7 @@ scope.onmessage = async (event) => {
     }
     scope.postMessage({ type: "objects", id, objects: suppressDuplicates(objects) });
   } catch (error) {
+    console.error(`[EfficientDet] Frame ${String(id)} failed: ${error instanceof Error ? error.message : String(error)}`);
     scope.postMessage({
       type: "frame-error",
       id,

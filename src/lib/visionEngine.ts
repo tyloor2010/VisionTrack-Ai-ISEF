@@ -81,17 +81,6 @@ let cocoSsdImport: Promise<CocoSsdRuntime> | null = null;
 let visionTasksImport: Promise<VisionTasksRuntime> | null = null;
 const backendInitializations = new WeakMap<object, Promise<string>>();
 const tensorWarmups = new WeakMap<object, Promise<void>>();
-const SMALL_OBJECT_CLASSES = new Set([
-  "cell phone",
-  "laptop",
-  "remote",
-  "keyboard",
-  "mouse",
-  "bottle",
-  "cup",
-  "book",
-  "backpack",
-]);
 let initPromise: Promise<void> | null = null;
 let faceInitializationPromise: Promise<void> | null = null;
 let descriptorBank: IndexedDescriptor[] = [];
@@ -565,7 +554,7 @@ export async function initializeVisionEngine(
             60_000,
           );
           await warmTensorFlowOnce(runtime);
-          await runWhenIdle(() => withTimeout("COCO-SSD warm-up", () => loadedModel.detect(warmupCanvas, 12, 0.42), 30_000));
+          await runWhenIdle(() => withTimeout("COCO-SSD warm-up", () => loadedModel.detect(warmupCanvas, 15, 0.3), 30_000));
           cocoModel = loadedModel;
           if (detectorError) {
             visionStatus.warnings.push(
@@ -720,7 +709,7 @@ export async function detectLiveFaceBoxes(
 
 export async function detectLiveObjects(
   input: VisionInput,
-  maxWidth = 480,
+  maxWidth = 640,
   timestamp = performance.now(),
   includeCenterCrop = false,
   frameDimensions?: { width: number; height: number },
@@ -757,7 +746,7 @@ export async function detectLiveObjects(
     });
   }
   if (!cocoModel) return [];
-  const detections: CocoSsdDetectedObject[] = await cocoModel.detect(objectInputCanvas, 12, 0.42);
+  const detections: CocoSsdDetectedObject[] = await cocoModel.detect(objectInputCanvas, 15, 0.3);
   return detections.map(({ bbox, class: className, score }) => ({
     bbox: {
       x: bbox[0] * frameWidth / inputWidth,
@@ -767,9 +756,7 @@ export async function detectLiveObjects(
     },
     className,
     score,
-  })).filter((object) => object.score >= (
-    SMALL_OBJECT_CLASSES.has(object.className.toLowerCase()) ? 0.42 : 0.45
-  ));
+  })).filter((object) => object.score >= 0.3);
 }
 
 export function disposeVisionEngine() {

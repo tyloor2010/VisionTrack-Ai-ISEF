@@ -140,7 +140,6 @@ type DetectedEntity = {
 
 const VEHICLE_CLASSES = new Set(["bicycle", "car", "motorcycle", "bus", "truck"]);
 const DEVICE_CLASSES = new Set(["cell phone", "laptop", "tv", "remote", "keyboard", "mouse"]);
-const SMALL_OBJECT_CLASSES = new Set(["cell phone", "cup", "bottle", "book", "laptop", "backpack", "keyboard", "mouse", "remote"]);
 const HAND_CONNECTIONS: Array<[number, number]> = [
   [0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8],
   [5, 9], [9, 10], [10, 11], [11, 12], [9, 13], [13, 14], [14, 15],
@@ -1752,11 +1751,11 @@ export function CameraDetection() {
       const includeCenterCrop = objectInferenceCountRef.current % 3 === 0;
       objectInferenceCountRef.current += 1;
       const frameDimensions = getFrameDimensions(source);
-      void detectLiveObjects(inferenceCanvas, inferenceInputWidth, now, includeCenterCrop, frameDimensions).then((nextObjects) => {
+      void detectLiveObjects(source, 640, now, includeCenterCrop, frameDimensions).then((nextObjects) => {
         if (!active || !runningRef.current || cameraGeneration !== cameraRequestIdRef.current) return;
         const deduplicatedObjects = suppressObjectDuplicates(nextObjects)
-          .filter((object) => object.score >= (SMALL_OBJECT_CLASSES.has(object.className.toLowerCase()) ? 0.42 : 0.45))
-          .slice(0, 12);
+          .filter((object) => object.score >= 0.3)
+          .slice(0, 15);
         const elapsed = Math.round(performance.now() - start);
         setInferenceTimes((current) => ({ ...current, objects: elapsed }));
         const vehicles = deduplicatedObjects.filter((object) => VEHICLE_CLASSES.has(object.className));
@@ -1783,11 +1782,11 @@ export function CameraDetection() {
           () => `TRK-${String(++trackSequenceRef.current).padStart(2, "0")}`,
           (candidate, _previous, bbox) => ({ ...candidate.value, bbox }),
           {
-            spawn: 0.25,
-            keep: 0.22,
-            alpha: 0.65,
+            spawn: 0.3,
+            keep: 0.3,
+            alpha: 0.7,
             maxMissedFrames: 4,
-            gracePeriodMs: 450,
+            gracePeriodMs: 650,
           },
         ).map(({ value, meta }) => ({ ...value, ...meta }));
         setObjects(renderedObjectsRef.current);
