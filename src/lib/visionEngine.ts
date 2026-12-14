@@ -565,7 +565,7 @@ export async function initializeVisionEngine(
             60_000,
           );
           await warmTensorFlowOnce(runtime);
-          await runWhenIdle(() => withTimeout("COCO-SSD warm-up", () => loadedModel.detect(warmupCanvas, 20, 0.25), 30_000));
+          await runWhenIdle(() => withTimeout("COCO-SSD warm-up", () => loadedModel.detect(warmupCanvas, 12, 0.42), 30_000));
           cocoModel = loadedModel;
           if (detectorError) {
             visionStatus.warnings.push(
@@ -667,7 +667,11 @@ export async function detectLiveHands(input: VisionInput, timestamp: number, max
   return hands.map((hand) => ({ ...hand, gesture: inferHandGesture(hand.landmarks) }));
 }
 
-export async function detectLiveFaceBoxes(input: VisionInput, maxWidth = 320): Promise<LiveFaceBox[]> {
+export async function detectLiveFaceBoxes(
+  input: VisionInput,
+  maxWidth = 320,
+  frameDimensions?: { width: number; height: number },
+): Promise<LiveFaceBox[]> {
   if (!faceapi) return [];
   const { width: inputWidth, height: inputHeight } = getInputDimensions(input);
   if (!inputWidth || !inputHeight) return [];
@@ -693,19 +697,22 @@ export async function detectLiveFaceBoxes(input: VisionInput, maxWidth = 320): P
     inferenceInput as unknown as HTMLCanvasElement,
     new faceapi.SsdMobilenetv1Options({ minConfidence: 0.28, maxResults: 5 }),
   );
+  const outputWidth = frameDimensions?.width ?? inputWidth;
+  const outputHeight = frameDimensions?.height ?? inputHeight;
   return detections.map((face) => {
-    const detection = scale === 1
-      ? face
-      : face.forSize(inputWidth, inputHeight);
+    const detection = scale === 1 ? face : face.forSize(inputWidth, inputHeight);
+    const outputDetection = outputWidth === inputWidth && outputHeight === inputHeight
+      ? detection
+      : detection.forSize(outputWidth, outputHeight);
     return {
       detection: {
         box: {
-          x: detection.box.x,
-          y: detection.box.y,
-          width: detection.box.width,
-          height: detection.box.height,
+          x: outputDetection.box.x,
+          y: outputDetection.box.y,
+          width: outputDetection.box.width,
+          height: outputDetection.box.height,
         },
-        score: detection.score,
+        score: outputDetection.score,
       },
     };
   });
@@ -713,15 +720,18 @@ export async function detectLiveFaceBoxes(input: VisionInput, maxWidth = 320): P
 
 export async function detectLiveObjects(
   input: VisionInput,
-  _maxWidth = 416,
+  maxWidth = 480,
   timestamp = performance.now(),
   includeCenterCrop = false,
+  frameDimensions?: { width: number; height: number },
 ): Promise<LiveObject[]> {
   const dimensions = getInputDimensions(input);
   if (dimensions.width <= 0 || dimensions.height <= 0) return [];
-  const scale = Math.min(1, 416 / dimensions.width, 312 / dimensions.height);
+  const scale = Math.min(1, maxWidth / dimensions.width);
   const inputWidth = Math.max(1, Math.round(dimensions.width * scale));
   const inputHeight = Math.max(1, Math.round(dimensions.height * scale));
+  const frameWidth = frameDimensions?.width ?? dimensions.width;
+  const frameHeight = frameDimensions?.height ?? dimensions.height;
   if (!objectInputCanvas) objectInputCanvas = document.createElement("canvas");
   if (objectInputCanvas.width !== inputWidth || objectInputCanvas.height !== inputHeight) {
     objectInputCanvas.width = inputWidth;
@@ -741,24 +751,24 @@ export async function detectLiveObjects(
         bitmap,
         timestamp,
         includeCenterCrop,
-        frameWidth: dimensions.width,
-        frameHeight: dimensions.height,
+        frameWidth,
+        frameHeight,
       }, [bitmap]);
     });
   }
   if (!cocoModel) return [];
-  const detections: CocoSsdDetectedObject[] = await cocoModel.detect(objectInputCanvas, 20, 0.25);
+  const detections: CocoSsdDetectedObject[] = await cocoModel.detect(objectInputCanvas, 12, 0.42);
   return detections.map(({ bbox, class: className, score }) => ({
     bbox: {
-      x: bbox[0] * dimensions.width / inputWidth,
-      y: bbox[1] * dimensions.height / inputHeight,
-      width: bbox[2] * dimensions.width / inputWidth,
-      height: bbox[3] * dimensions.height / inputHeight,
+      x: bbox[0] * frameWidth / inputWidth,
+      y: bbox[1] * frameHeight / inputHeight,
+      width: bbox[2] * frameWidth / inputWidth,
+      height: bbox[3] * frameHeight / inputHeight,
     },
     className,
     score,
   })).filter((object) => object.score >= (
-    SMALL_OBJECT_CLASSES.has(object.className.toLowerCase()) ? 0.26 : 0.25
+    SMALL_OBJECT_CLASSES.has(object.className.toLowerCase()) ? 0.42 : 0.45
   ));
 }
 
@@ -824,21 +834,25 @@ export function detectLiveFaces(
   input: VisionInput | ImageData,
   includeDescriptors?: true,
   maxWidth?: number,
+  frameDimensions?: { width: number; height: number },
 ): Promise<LiveFace[]>;
 export function detectLiveFaces(
   input: VisionInput | ImageData,
   includeDescriptors: false,
   maxWidth?: number,
+  frameDimensions?: { width: number; height: number },
 ): Promise<LiveFaceLandmarks[]>;
 export function detectLiveFaces(
   input: VisionInput | ImageData,
   includeDescriptors: boolean,
   maxWidth?: number,
+  frameDimensions?: { width: number; height: number },
 ): Promise<Array<LiveFace | LiveFaceLandmarks>>;
 export async function detectLiveFaces(
   input: VisionInput | ImageData,
   includeDescriptors = true,
   maxWidth = 0,
+  frameDimensions?: { width: number; height: number },
 ): Promise<LiveFace[] | LiveFaceLandmarks[]> {
   if (!faceapi) return [];
   const { width: inputWidth, height: inputHeight } = getInputDimensions(input);
@@ -876,12 +890,23 @@ export async function detectLiveFaces(
     .detectAllFaces(inferenceInput as unknown as HTMLCanvasElement, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.28, maxResults: 5 }))
     .withFaceLandmarks();
   const results = includeDescriptors ? await detections.withFaceDescriptors() : await detections;
-  if (scale === 1) return results;
-  return results.map((face) => ({
-    ...face,
-    detection: face.detection.forSize(inputWidth, inputHeight),
-    landmarks: face.landmarks.forSize(inputWidth, inputHeight),
-  }));
+  const outputWidth = frameDimensions?.width ?? inputWidth;
+  const outputHeight = frameDimensions?.height ?? inputHeight;
+  if (scale === 1 && outputWidth === inputWidth && outputHeight === inputHeight) return results;
+  return results.map((face) => {
+    const detection = scale === 1 ? face.detection : face.detection.forSize(inputWidth, inputHeight);
+    const landmarks = scale === 1 ? face.landmarks : face.landmarks.forSize(inputWidth, inputHeight);
+    const outputLandmarks = outputWidth === inputWidth && outputHeight === inputHeight
+      ? landmarks
+      : landmarks.forSize(outputWidth, outputHeight);
+    return {
+      ...face,
+      detection: outputWidth === inputWidth && outputHeight === inputHeight
+        ? detection
+        : detection.forSize(outputWidth, outputHeight),
+      landmarks: outputLandmarks as typeof face.landmarks,
+    };
+  });
 }
 
 export type MatchResult = {

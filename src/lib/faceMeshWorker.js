@@ -28,6 +28,9 @@ async function initialize() {
           baseOptions: { modelAssetPath, delegate: selectedDelegate },
           runningMode: "VIDEO",
           numFaces: 2,
+          minFaceDetectionConfidence: 0.5,
+          minFacePresenceConfidence: 0.5,
+          minTrackingConfidence: 0.5,
           outputFaceBlendshapes: false,
         });
         delegate = selectedDelegate;

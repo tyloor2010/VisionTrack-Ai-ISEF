@@ -35,8 +35,8 @@ async function initialize() {
     const fileset = await loadFileset();
     const options = {
       runningMode: "VIDEO",
-      scoreThreshold: 0.25,
-      maxResults: 20,
+      scoreThreshold: 0.42,
+      maxResults: 12,
     };
 
     try {
@@ -96,7 +96,7 @@ function mapDetections(
     const category = detection.categories[0];
     if (!box || !category) return [];
     const className = category.categoryName || category.displayName || "object";
-    const minimumScore = SMALL_OBJECT_CLASSES.has(className.toLowerCase()) ? 0.26 : 0.25;
+    const minimumScore = SMALL_OBJECT_CLASSES.has(className.toLowerCase()) ? 0.42 : 0.45;
     if (category.score < minimumScore) return [];
     const scaleX = frameWidth / inputWidth;
     const scaleY = frameHeight / inputHeight;

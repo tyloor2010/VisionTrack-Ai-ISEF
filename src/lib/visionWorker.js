@@ -29,9 +29,9 @@ async function createLandmarker(fileset, selectedDelegate, selectedModelPath) {
     },
     runningMode: "VIDEO",
     numHands: 2,
-    minHandDetectionConfidence: 0.45,
+    minHandDetectionConfidence: 0.5,
     minHandPresenceConfidence: 0.5,
-    minTrackingConfidence: 0.45,
+    minTrackingConfidence: 0.5,
   });
   if (typeof OffscreenCanvas !== "undefined") {
     landmarker.detectForVideo(new OffscreenCanvas(160, 120), performance.now());

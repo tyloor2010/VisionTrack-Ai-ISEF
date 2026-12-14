@@ -31,7 +31,6 @@ import {
   getDescriptorBank,
   getTensorCount,
   getVisionEngineStatus,
-  isTensorFlowObjectModelActive,
   indexReferencePhoto,
   initializeVisionEngine,
   matchDescriptor,
@@ -619,7 +618,6 @@ export function CameraDetection() {
   const lastTierDowngradeAtRef = useRef(0);
   const objectInferenceCountRef = useRef(0);
   const faceAbsenceTimerRef = useRef<number | null>(null);
-  const isProcessingRef = useRef(false);
   const overlayFacesRef = useRef<OverlayFace[]>([]);
   const renderedHandsRef = useRef<TrackedHand[]>([]);
   const renderedObjectsRef = useRef<TrackedObject[]>([]);
@@ -672,7 +670,7 @@ export function CameraDetection() {
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
   const [deviceId, setDeviceId] = useState("");
   const [cameraSource, setCameraSource] = useState<"local" | "esp32">("local");
-  const [captureResolution, setCaptureResolution] = useState<"640x480" | "1280x720">("640x480");
+  const [captureResolution, setCaptureResolution] = useState<"640x480" | "1280x720">("1280x720");
   const [sourceReady, setSourceReady] = useState(false);
   const [esp32Url, setEsp32Url] = useState("http://192.168.1.50:81/stream");
   const [streamEpoch, setStreamEpoch] = useState(0);
@@ -1255,8 +1253,9 @@ export function CameraDetection() {
         : { width: 640, height: 480 };
       const videoConstraints: MediaTrackConstraints = {
         ...(!touchMobile && deviceId ? { deviceId: { exact: deviceId } } : { facingMode: { ideal: requestedFacingMode } }),
-        width: { exact: requestedSize.width },
-        height: { exact: requestedSize.height },
+        width: { ideal: requestedSize.width },
+        height: { ideal: requestedSize.height },
+        frameRate: { ideal: 60, min: 30 },
       };
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: false,
@@ -1372,8 +1371,12 @@ export function CameraDetection() {
     let reportedDraw = false;
     let fpsTime = performance.now();
     let active = true;
-    const handInputWidth = 160;
-    const faceInputWidth = 160;
+    const inferenceCanvas = document.createElement("canvas");
+    const inferenceContext = inferenceCanvas.getContext("2d", {
+      willReadFrequently: false,
+      desynchronized: true,
+    });
+    const inferenceInputWidth = 480;
 
     const syncCanvasGeometry = () => {
       syncOverlayCanvasGeometry(source, canvas);
@@ -1452,15 +1455,16 @@ export function CameraDetection() {
     };
 
     const runFaceInference = (now: number) => {
-      if (!active || !runningRef.current || cameraGeneration !== cameraRequestIdRef.current || !isFrameReady(source) || !engineStatus.faceReady || faceBusyRef.current || isProcessingRef.current) return;
+      if (!active || !runningRef.current || cameraGeneration !== cameraRequestIdRef.current || !isFrameReady(source) || !engineStatus.faceReady || faceBusyRef.current) return;
       faceBusyRef.current = true;
-      isProcessingRef.current = true;
       const start = performance.now();
       const includeDescriptors = !lastDescriptorAtRef.current || now - lastDescriptorAtRef.current >= 750;
       if (includeDescriptors) lastDescriptorAtRef.current = now;
+      const { width, height } = getFrameDimensions(source);
+      const frameDimensions = { width, height };
       const detectionTask = includeDescriptors
-        ? detectLiveFaces(source, true, faceInputWidth)
-        : detectLiveFaceBoxes(source, faceInputWidth);
+        ? detectLiveFaces(inferenceCanvas, true, inferenceInputWidth, frameDimensions)
+        : detectLiveFaceBoxes(inferenceCanvas, inferenceInputWidth, frameDimensions);
       void detectionTask.then((detectedFaces) => {
         if (!active || !runningRef.current || cameraGeneration !== cameraRequestIdRef.current) return;
         const faces = suppressFaceDuplicates(detectedFaces);
@@ -1658,7 +1662,6 @@ export function CameraDetection() {
         setLiveSignal(false);
       }).finally(() => {
         faceBusyRef.current = false;
-        isProcessingRef.current = false;
       });
     };
 
@@ -1666,7 +1669,7 @@ export function CameraDetection() {
       if (!active || !runningRef.current || cameraGeneration !== cameraRequestIdRef.current || !isFrameReady(source) || !engineStatus.handReady || handBusyRef.current) return;
       handBusyRef.current = true;
       const start = performance.now();
-      void detectLiveHands(source, now, handInputWidth).then((nextHands) => {
+      void detectLiveHands(inferenceCanvas, now, inferenceInputWidth).then((nextHands) => {
         if (!active || !runningRef.current || cameraGeneration !== cameraRequestIdRef.current) return;
         const elapsed = Math.round(performance.now() - start);
         setInferenceTimes((current) => ({ ...current, hands: elapsed }));
@@ -1744,18 +1747,16 @@ export function CameraDetection() {
 
     const runObjectInference = (now: number) => {
       if (!active || !runningRef.current || cameraGeneration !== cameraRequestIdRef.current || !isFrameReady(source) || !engineStatus.objectReady || objectBusyRef.current) return;
-      const usesTensorFlow = isTensorFlowObjectModelActive();
-      if (usesTensorFlow && isProcessingRef.current) return;
       objectBusyRef.current = true;
-      if (usesTensorFlow) isProcessingRef.current = true;
       const start = performance.now();
-      const includeCenterCrop = objectInferenceCountRef.current % 2 === 0;
+      const includeCenterCrop = objectInferenceCountRef.current % 3 === 0;
       objectInferenceCountRef.current += 1;
-      void detectLiveObjects(source, 416, now, includeCenterCrop).then((nextObjects) => {
+      const frameDimensions = getFrameDimensions(source);
+      void detectLiveObjects(inferenceCanvas, inferenceInputWidth, now, includeCenterCrop, frameDimensions).then((nextObjects) => {
         if (!active || !runningRef.current || cameraGeneration !== cameraRequestIdRef.current) return;
-        const deduplicatedObjects = suppressObjectDuplicates(nextObjects).filter((object) =>
-          object.score >= (SMALL_OBJECT_CLASSES.has(object.className.toLowerCase()) ? 0.26 : 0.25),
-        );
+        const deduplicatedObjects = suppressObjectDuplicates(nextObjects)
+          .filter((object) => object.score >= (SMALL_OBJECT_CLASSES.has(object.className.toLowerCase()) ? 0.42 : 0.45))
+          .slice(0, 12);
         const elapsed = Math.round(performance.now() - start);
         setInferenceTimes((current) => ({ ...current, objects: elapsed }));
         const vehicles = deduplicatedObjects.filter((object) => VEHICLE_CLASSES.has(object.className));
@@ -1784,9 +1785,9 @@ export function CameraDetection() {
           {
             spawn: 0.25,
             keep: 0.22,
-            alpha: 0.72,
-            maxMissedFrames: 3,
-            gracePeriodMs: 1200,
+            alpha: 0.65,
+            maxMissedFrames: 4,
+            gracePeriodMs: 450,
           },
         ).map(({ value, meta }) => ({ ...value, ...meta }));
         setObjects(renderedObjectsRef.current);
@@ -1803,7 +1804,6 @@ export function CameraDetection() {
         setInferenceError(message);
       }).finally(() => {
         objectBusyRef.current = false;
-        if (usesTensorFlow) isProcessingRef.current = false;
       });
     };
 
@@ -1815,16 +1815,10 @@ export function CameraDetection() {
         || !isFrameReady(source)
       ) return;
 
-      const { width, height } = getFrameDimensions(source);
+      const { width, height } = getFrameDimensions(inferenceCanvas);
       if (!width || !height) return;
       faceMeshBusyRef.current = true;
-      const inputWidth = 160;
-      const scale = Math.min(1, inputWidth / width);
-      void createImageBitmap(source, {
-        resizeWidth: Math.max(1, Math.round(width * scale)),
-        resizeHeight: Math.max(1, Math.round(height * scale)),
-        resizeQuality: "medium",
-      }).then((bitmap) => {
+      void createImageBitmap(inferenceCanvas).then((bitmap) => {
         if (
           !active || !runningRef.current || cameraGeneration !== cameraRequestIdRef.current
           || faceMeshWorkerRef.current !== worker || !showFaceMesh
@@ -1842,6 +1836,29 @@ export function CameraDetection() {
     };
 
     let inferenceFrame = 0;
+    let inferenceTimer: number | null = null;
+    const scheduleInference = () => {
+      if (!active || !runningRef.current || cameraGeneration !== cameraRequestIdRef.current) return;
+      if (!document.hidden && inferenceContext && isFrameReady(source)) {
+        const { width, height } = getFrameDimensions(source);
+        const inputWidth = Math.min(inferenceInputWidth, width);
+        const inputHeight = Math.max(1, Math.round(height * inputWidth / width));
+        if (inferenceCanvas.width !== inputWidth || inferenceCanvas.height !== inputHeight) {
+          inferenceCanvas.width = inputWidth;
+          inferenceCanvas.height = inputHeight;
+        }
+        inferenceContext.drawImage(source, 0, 0, inputWidth, inputHeight);
+        const now = performance.now();
+        inferenceFrame += 1;
+        if (engineStatus.handReady && showHands) runHandInference(now);
+        if (engineStatus.faceReady && inferenceFrame % 3 === 0) runFaceInference(now);
+        if (engineStatus.objectReady && showObjects) runObjectInference(now);
+        if (showFaceMesh && faceMeshReady && inferenceFrame % 3 === 0) runFaceMeshInference(now);
+      }
+      inferenceTimer = window.setTimeout(scheduleInference, 1000 / 30);
+    };
+    inferenceTimer = window.setTimeout(scheduleInference, 0);
+
     const tick = (now: number) => {
       if (!active || !runningRef.current || cameraGeneration !== cameraRequestIdRef.current) return;
       if (isFrameReady(source)) {
@@ -1854,14 +1871,7 @@ export function CameraDetection() {
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-        if (!document.hidden) {
-          inferenceFrame += 1;
-          watchdogFrameCountRef.current += 1;
-          if (engineStatus.handReady && showHands) runHandInference(now);
-          if (engineStatus.faceReady) runFaceInference(now);
-          if (engineStatus.objectReady && showObjects && inferenceFrame % 4 === 0) runObjectInference(now);
-          if (showFaceMesh && faceMeshReady && inferenceFrame % 3 === 0) runFaceMeshInference(now);
-        }
+        if (!document.hidden) watchdogFrameCountRef.current += 1;
 
         overlayFacesRef.current.forEach(({ box, points, detectionScore, match, similarity, sharpness, trackId, startedAt, movement, velocity, velocityX, velocityY, lastSeenAt }) => {
           const leadSeconds = Math.min(60, Math.max(0, now - lastSeenAt)) / 1000;
@@ -2079,6 +2089,10 @@ export function CameraDetection() {
       active = false;
       observer.disconnect();
       cancelAnimationFrame(rafRef.current);
+      if (inferenceTimer !== null) window.clearTimeout(inferenceTimer);
+      inferenceTimer = null;
+      inferenceCanvas.width = 0;
+      inferenceCanvas.height = 0;
       persistPendingMetrics(performance.now(), latencyRef.current);
     };
   }, [running, sourceReady, engineStatus.faceReady, engineStatus.handReady, engineStatus.objectReady, cameraSource, lang, mirror, performanceMode, deviceTier, showHud, showHands, showObjects, showFaceMesh, faceMeshReady, threshold, logSighting, recordSessionInference, touchMobile, updateCamera, updateRuntime]);
