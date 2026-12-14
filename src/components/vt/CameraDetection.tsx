@@ -612,6 +612,7 @@ export function CameraDetection() {
   const faceMeshBusyRef = useRef(false);
   const faceMeshRequestIdRef = useRef(0);
   const faceMeshLandmarksRef = useRef<Array<Array<{ x: number; y: number; z: number }>>>([]);
+  const handInferenceDurationRef = useRef(0);
   const inferenceSamplesRef = useRef<number[]>([]);
   const watchdogFrameCountRef = useRef(0);
   const lastTierDowngradeAtRef = useRef(0);
@@ -1671,6 +1672,7 @@ export function CameraDetection() {
       void detectLiveHands(inferenceCanvas, now, inferenceInputWidth).then((nextHands) => {
         if (!active || !runningRef.current || cameraGeneration !== cameraRequestIdRef.current) return;
         const elapsed = Math.round(performance.now() - start);
+        handInferenceDurationRef.current = elapsed;
         setInferenceTimes((current) => ({ ...current, hands: elapsed }));
         recordInference(elapsed, { hands: nextHands.length });
         const { width, height } = getFrameDimensions(source);
@@ -1737,6 +1739,9 @@ export function CameraDetection() {
         setEntities(buildDetectedEntities(overlayFacesRef.current, renderedHandsRef.current, renderedObjectsRef.current));
       }).catch((caught) => {
         if (!active || !runningRef.current || cameraGeneration !== cameraRequestIdRef.current) return;
+        const elapsed = Math.round(performance.now() - start);
+        handInferenceDurationRef.current = elapsed;
+        setInferenceTimes((current) => ({ ...current, hands: elapsed }));
         const message = caught instanceof Error ? caught.message : "Live hand inference failed";
         setInferenceError(message);
       }).finally(() => {
@@ -1800,8 +1805,14 @@ export function CameraDetection() {
       }).catch((caught) => {
         if (!active || !runningRef.current || cameraGeneration !== cameraRequestIdRef.current) return;
         const message = caught instanceof Error ? caught.message : "Live object inference failed";
+        const elapsed = Math.round(performance.now() - start);
+        recordInference(elapsed);
         setInferenceError(message);
       }).finally(() => {
+        const elapsed = Math.round(performance.now() - start);
+        if (active && runningRef.current && cameraGeneration === cameraRequestIdRef.current) {
+          setInferenceTimes((current) => ({ ...current, objects: elapsed }));
+        }
         objectBusyRef.current = false;
       });
     };
@@ -1849,7 +1860,11 @@ export function CameraDetection() {
         inferenceContext.drawImage(source, 0, 0, inputWidth, inputHeight);
         const now = performance.now();
         inferenceFrame += 1;
-        if (engineStatus.handReady && showHands) runHandInference(now);
+        if (
+          engineStatus.handReady
+          && showHands
+          && (handInferenceDurationRef.current <= 80 || inferenceFrame % 2 === 0)
+        ) runHandInference(now);
         if (engineStatus.faceReady && inferenceFrame % 3 === 0) runFaceInference(now);
         if (engineStatus.objectReady && showObjects) runObjectInference(now);
         if (showFaceMesh && faceMeshReady && inferenceFrame % 3 === 0) runFaceMeshInference(now);
