@@ -1,3 +1,5 @@
+import { processVehicleTracking, saveDetectionRecord, getStoredDetections, clearStoredDetections } from "./modules/carTrackingAndStorage";
+export { processVehicleTracking, saveDetectionRecord, getStoredDetections, clearStoredDetections };
 import type * as FaceApiTypes from "@vladmandic/face-api";
 import { readCachedDescriptor, writeCachedDescriptor } from "@/lib/faceDescriptorCache";
 

@@ -23,8 +23,8 @@ async function initialize() {
     const fileset = await loadFileset();
     const options = {
       runningMode: "VIDEO",
-      scoreThreshold: 0.3,
-      maxResults: 15,
+      scoreThreshold: 0.30,
+      maxResults: 30,
     };
 
     try {
