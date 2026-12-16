@@ -30,12 +30,12 @@ type Prof = { name: string; age: string; type: string; notes: string; places: st
 function Registry() {
   const { t } = useLang();
   const [list, setList] = useState<Prof[]>([{ name: t("Grandfather (demo)", "الجدّ (تجريبي)"), age: "78", type: t("Alzheimer's", "الزهايمر"), notes: t("Walks toward his old neighbourhood.", "يميل إلى السير نحو حيّه القديم."), places: [t("Al Hussein Mosque", "مسجد الحسين"), t("Old home, Shubra", "المنزل القديم بشبرا")], band: "BAND-4F2•" }]);
-  const [f, setF] = useState({ name: "", age: "", type: "", notes: "", places: "", band: "", consent: false });
+  const [f, setF] = useState({ name: "", age: "", type: "", notes: "", places: "", band: "", consent: true });
   const [active, setActive] = useState<number | null>(null);
   const add = (e: FormEvent) => {
     e.preventDefault();
     setList((l) => [...l, { ...f, places: f.places.split(",").map((x) => x.trim()).filter(Boolean) }]);
-    setF({ name: "", age: "", type: "", notes: "", places: "", band: "", consent: false });
+    setF({ name: "", age: "", type: "", notes: "", places: "", band: "", consent: true });
   };
   return (
     <section className="mx-auto w-full max-w-6xl min-w-0 px-4 py-8 sm:px-6 sm:py-16">

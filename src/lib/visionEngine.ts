@@ -538,7 +538,7 @@ export async function initializeVisionEngine(
         onProgress("LOADING EFFICIENTDET LITE0", 62);
         let detectorError: unknown;
         try {
-          await withTimeout("MediaPipe EfficientDet Lite0 worker", initObjectWorker, 36_000);
+          await withTimeout("MediaPipe EfficientDet Lite0 worker", initObjectWorker, 15_000);
         } catch (error) {
           detectorError = error;
           visionStatus.warnings.push(
@@ -552,16 +552,26 @@ export async function initializeVisionEngine(
           visionStatus.backend = `TFJS ${backend}`;
           await runtime.ready();
           const cocoSsd = await loadCocoSsd();
-          const loadedModel = await withTimeout(
-            "Local COCO-SSD lite_mobilenet_v2",
-            () => cocoSsd.load({
-              base: "lite_mobilenet_v2",
-              modelUrl: `${import.meta.env.BASE_URL}models/coco-ssd/model.json`,
-            }),
-            60_000,
-          );
+          const baseUrl = `${window.location.origin}/`;
+      const candidates: Array<{ base: "lite_mobilenet_v2" | "mobilenet_v2"; modelUrl: string }> = [
+        { base: "lite_mobilenet_v2", modelUrl: `${baseUrl}models/coco-ssd/model.json` },
+        { base: "mobilenet_v2", modelUrl: `${baseUrl}models/coco-ssd/model.json` },
+        { base: "mobilenet_v2", modelUrl: `${baseUrl}models/ssd_mobilenet_v2/model.json` },
+        { base: "lite_mobilenet_v2", modelUrl: `${baseUrl}models/ssdlite_mobilenet_v2/model.json` },
+      ];
+      let loadedModel: Awaited<ReturnType<typeof cocoSsd.load>> | null = null;
+      let lastCocoErr: unknown = null;
+      for (const cfg of candidates) {
+        try {
+          loadedModel = await withTimeout(`Local COCO-SSD (${cfg.base})`, () => cocoSsd.load(cfg), 20_000);
+          break;
+        } catch (err) {
+          lastCocoErr = err;
+        }
+      }
+      if (!loadedModel) { const msg = lastCocoErr instanceof Error ? lastCocoErr.message : String(lastCocoErr); throw new Error(`COCO-SSD failed: ${msg}`); }
           await warmTensorFlowOnce(runtime);
-          await runWhenIdle(() => withTimeout("COCO-SSD warm-up", () => loadedModel.detect(warmupCanvas, 20, 0.25), 30_000));
+          // skip blocking warmup offline
           cocoModel = loadedModel;
           if (detectorError) {
             visionStatus.warnings.push(

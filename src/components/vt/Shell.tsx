@@ -20,7 +20,7 @@ export function Navbar() {
     { to: "/our-devices", label: t("Our Devices", "أجهزتنا") },
     { to: "/command", label: t("Command", "مركز القيادة") },
     { to: "/report", label: t("Report", "إبلاغ") },
-    { to: "/registry", label: t("Registry", "السجل الآمن") },
+    { to: "/registry", label: t("JUDGE PROFILE", "السجل الآمن") },
     { to: "/security", label: t("Security", "الأمان") },
   ] as const;
   return (

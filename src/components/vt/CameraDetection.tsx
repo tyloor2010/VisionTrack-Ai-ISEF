@@ -389,7 +389,7 @@ function cameraLabel(label: string, language: string) {
 
 function getProfileIndexLabel(profile: Profile, entries: IndexedDescriptor[], engineReady: boolean, lang: string) {
   if (!profile.photos.length) return cameraLabel("AWAITING PHOTO", lang);
-  if (profile.custom && entries.length === 0) return cameraLabel("NOT IN LIVE MATCH BANK", lang);
+  
   const activePhotos = getActiveReferencePhotos(profile);
   if (!activePhotos.length) return cameraLabel("NOT IN LIVE MATCH BANK", lang);
   if (!engineReady || entries.length < activePhotos.length) return cameraLabel("INDEXING REFERENCE PHOTOS", lang);
@@ -692,7 +692,7 @@ export function CameraDetection() {
   const [photoIndex, setPhotoIndex] = useState<IndexedDescriptor[]>([]);
   const [selectedProfile, setSelectedProfile] = useState("");
   const [filter, setFilter] = useState("");
-  const [threshold, setThreshold] = useState(75);
+  const [threshold, setThreshold] = useState(55);
   const [showHud, setShowHud] = useState(true);
   const [showHands, setShowHands] = useState(true);
   const [showObjects, setShowObjects] = useState(true);
@@ -945,7 +945,7 @@ export function CameraDetection() {
         const bank: IndexedDescriptor[] = [];
         setPhotoIndex([]);
         setDescriptorBank([]);
-        for (const profile of getPrimaryReferenceProfiles(allProfiles)) {
+        for (const profile of allProfiles) {
           for (const photo of getActiveReferencePhotos(profile)) {
             if (cancelled) return;
             const cached = await readCachedDescriptor(photo);

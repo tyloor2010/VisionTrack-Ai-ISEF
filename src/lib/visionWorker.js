@@ -8,7 +8,7 @@ const localWasmBase = new URL(
   `${import.meta.env.BASE_URL}models/hands/`,
   scope.location.origin,
 ).href;
-const fallbackWasmBase = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.4.0/wasm/";
+const fallbackWasmBase = "/models/mediapipe/wasm/";
 const modelAssetPath = new URL(
   `${import.meta.env.BASE_URL}models/hands/hand_landmarker.task`,
   scope.location.origin,
