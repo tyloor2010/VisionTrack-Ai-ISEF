@@ -43,10 +43,10 @@ async function initialize() {
       if (typeof OffscreenCanvas === "undefined") throw new Error("OffscreenCanvas is unavailable");
       objectDetector = await ObjectDetector.createFromOptions(fileset, {
         ...options,
-        baseOptions: { modelAssetPath, delegate: "GPU" },
+        baseOptions: { modelAssetPath, delegate: "CPU" },
         canvas: new OffscreenCanvas(1, 1),
       });
-      delegate = "GPU";
+      delegate = "CPU";
     } catch (gpuError) {
       console.error(
         `[EfficientDet] GPU initialization failed: ${gpuError instanceof Error ? gpuError.message : String(gpuError)}; retrying on CPU.`,
@@ -59,9 +59,7 @@ async function initialize() {
       delegate = "CPU";
     }
 
-    if (typeof OffscreenCanvas !== "undefined") {
-      objectDetector.detectForVideo(new OffscreenCanvas(128, 128), performance.now());
-    }
+    // skip blocking OffscreenCanvas warmup
     scope.postMessage({ type: "ready", delegate });
   } catch (error) {
     objectDetector?.close();
