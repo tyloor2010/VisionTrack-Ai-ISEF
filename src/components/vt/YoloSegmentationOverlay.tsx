@@ -14,7 +14,8 @@ type Props = {
   mode: "boxes" | "masks";
 };
 
-const MODEL_URL = "/models/yolov8n-seg.onnx";
+const MODEL_URL = `${import.meta.env.BASE_URL}models/yolov8n-seg.onnx`;
+const MIN_INFERENCE_INTERVAL_MS = 300;
 const MASK_COLORS = [
   ...Array.from({ length: 80 }, (_, classId) => {
     const hue = (classId * 137.50776405) % 360;
@@ -44,32 +45,22 @@ const MASK_COLORS = [
   }),
 ];
 
-let sessionPromise: Promise<import("onnxruntime-web").InferenceSession> | null = null;
-
 async function loadSession() {
-  if (!sessionPromise) {
-    sessionPromise = Promise.all([
-      import("onnxruntime-web/wasm"),
-      import("onnxruntime-web/ort-wasm-simd-threaded.mjs?url"),
-      import("onnxruntime-web/ort-wasm-simd-threaded.wasm?url"),
-    ])
-      .then(async ([ort, wasmMjs, wasmBinary]) => {
-        ort.env.wasm.numThreads = 1;
-        ort.env.wasm.wasmPaths = {
-          mjs: wasmMjs.default,
-          wasm: wasmBinary.default,
-        };
-        return ort.InferenceSession.create(MODEL_URL, {
-          executionProviders: ["wasm"],
-          graphOptimizationLevel: "all",
-        });
-      })
-      .catch((error: unknown) => {
-        sessionPromise = null;
-        throw error;
-      });
-  }
-  return sessionPromise;
+  const [ort, wasmMjs, wasmBinary] = await Promise.all([
+    import("onnxruntime-web/wasm"),
+    import("onnxruntime-web/ort-wasm-simd-threaded.mjs?url"),
+    import("onnxruntime-web/ort-wasm-simd-threaded.wasm?url"),
+  ]);
+  ort.env.wasm.numThreads = window.crossOriginIsolated ? 2 : 1;
+  ort.env.wasm.proxy = true;
+  ort.env.wasm.wasmPaths = {
+    mjs: wasmMjs.default,
+    wasm: wasmBinary.default,
+  };
+  return ort.InferenceSession.create(MODEL_URL, {
+    executionProviders: ["wasm"],
+    graphOptimizationLevel: "all",
+  });
 }
 
 function getSourceSize(source: HTMLVideoElement | HTMLImageElement) {
@@ -81,6 +72,7 @@ function getSourceSize(source: HTMLVideoElement | HTMLImageElement) {
 function drawLetterboxedInput(
   source: HTMLVideoElement | HTMLImageElement,
   canvas: HTMLCanvasElement,
+  context: CanvasRenderingContext2D,
 ): LetterboxTransform | null {
   const { width: sourceWidth, height: sourceHeight } = getSourceSize(source);
   if (sourceWidth <= 0 || sourceHeight <= 0) return null;
@@ -93,9 +85,6 @@ function drawLetterboxedInput(
   const drawHeight = sourceHeight * scale;
   const padX = (YOLO_SEGMENTATION_INPUT_SIZE - drawWidth) / 2;
   const padY = (YOLO_SEGMENTATION_INPUT_SIZE - drawHeight) / 2;
-  const context = canvas.getContext("2d", { willReadFrequently: true });
-  if (!context) throw new Error("Could not create the YOLO input canvas.");
-
   if (
     canvas.width !== YOLO_SEGMENTATION_INPUT_SIZE ||
     canvas.height !== YOLO_SEGMENTATION_INPUT_SIZE
@@ -109,12 +98,13 @@ function drawLetterboxedInput(
   return { scale, padX, padY, sourceWidth, sourceHeight };
 }
 
-function makeInputTensor(canvas: HTMLCanvasElement): Float32Array {
-  const context = canvas.getContext("2d", { willReadFrequently: true });
-  if (!context) throw new Error("Could not read the YOLO input canvas.");
+function makeInputTensor(
+  canvas: HTMLCanvasElement,
+  context: CanvasRenderingContext2D,
+  input: Float32Array,
+): Float32Array {
   const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
   const planeSize = canvas.width * canvas.height;
-  const input = new Float32Array(planeSize * 3);
   for (let pixel = 0; pixel < planeSize; pixel += 1) {
     const sourceIndex = pixel * 4;
     input[pixel] = (pixels[sourceIndex] ?? 0) / 255;
@@ -136,8 +126,8 @@ function drawDetections(
   mode: Props["mode"],
   mirror: boolean,
   maskCanvas: HTMLCanvasElement,
-  maskContext: CanvasRenderingContext2D,
-  maskImage: ImageData,
+  maskContext: CanvasRenderingContext2D | null,
+  maskImage: ImageData | null,
 ) {
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Could not create the segmentation overlay canvas.");
@@ -153,6 +143,9 @@ function drawDetections(
     const boxX = mirror ? canvas.width - detection.box.x - detection.box.width : detection.box.x;
 
     if (mode === "masks" && detection.mask) {
+      if (!maskContext || !maskImage) {
+        throw new Error("Could not create the segmentation mask canvas.");
+      }
       const data = maskImage.data;
       for (let pixel = 0; pixel < detection.mask.length; pixel += 1) {
         const alpha = (detection.mask[pixel] ?? 0) >= 0.45 ? 102 : 0;
@@ -220,35 +213,78 @@ export function YoloSegmentationOverlay({ source, active, mirror, mode }: Props)
 
     let stopped = false;
     let timer: number | null = null;
+    let loadTimer: number | null = null;
+    let session: import("onnxruntime-web").InferenceSession | null = null;
+    let inferenceInFlight = false;
+    let lastInferenceAt = 0;
     setStatus("loading");
     setError("");
 
     const inputCanvas = document.createElement("canvas");
     const maskCanvas = document.createElement("canvas");
+    const inputContext = inputCanvas.getContext("2d", { willReadFrequently: true });
+    if (!inputContext) throw new Error("Could not create the YOLO input canvas.");
+    let inputBuffer = new Float32Array(
+      YOLO_SEGMENTATION_INPUT_SIZE * YOLO_SEGMENTATION_INPUT_SIZE * 3,
+    );
     let maskContext: CanvasRenderingContext2D | null = null;
     let maskImage: ImageData | null = null;
 
-    const runFrame = async (session: import("onnxruntime-web").InferenceSession) => {
+    const releaseSession = () => {
+      const currentSession = session;
+      session = null;
+      if (currentSession) {
+        void currentSession.release().catch((caught: unknown) => {
+          console.error("Could not release the YOLO segmentation session:", caught);
+        });
+      }
+    };
+
+    const scheduleNextFrame = (delay: number) => {
       if (stopped) return;
+      timer = window.setTimeout(() => void runFrame(), delay);
+    };
+
+    const runFrame = async () => {
+      const currentSession = session;
+      if (stopped || !currentSession || inferenceInFlight) return;
       if (document.hidden) {
-        timer = window.setTimeout(() => void runFrame(session), 300);
+        scheduleNextFrame(MIN_INFERENCE_INTERVAL_MS);
         return;
       }
-      let nextDelay = 0;
+      const elapsedSinceStart = performance.now() - lastInferenceAt;
+      if (elapsedSinceStart < MIN_INFERENCE_INTERVAL_MS) {
+        scheduleNextFrame(MIN_INFERENCE_INTERVAL_MS - elapsedSinceStart);
+        return;
+      }
+
+      inferenceInFlight = true;
+      lastInferenceAt = performance.now();
+      let retryDelay = 0;
       try {
-        const transform = drawLetterboxedInput(source, inputCanvas);
+        const transform = drawLetterboxedInput(source, inputCanvas, inputContext);
         if (!transform) {
-          timer = window.setTimeout(() => void runFrame(session), 100);
           return;
         }
+        if (stopped) return;
         const ort = await import("onnxruntime-web/wasm");
-        const input = new ort.Tensor("float32", makeInputTensor(inputCanvas), [
-          1,
-          3,
-          YOLO_SEGMENTATION_INPUT_SIZE,
-          YOLO_SEGMENTATION_INPUT_SIZE,
-        ]);
-        const outputs = await session.run({ [session.inputNames[0]!]: input });
+        if (stopped) return;
+        if (inputBuffer.byteLength === 0) {
+          inputBuffer = new Float32Array(
+            YOLO_SEGMENTATION_INPUT_SIZE * YOLO_SEGMENTATION_INPUT_SIZE * 3,
+          );
+        }
+        const input = new ort.Tensor(
+          "float32",
+          makeInputTensor(inputCanvas, inputContext, inputBuffer),
+          [
+            1,
+            3,
+            YOLO_SEGMENTATION_INPUT_SIZE,
+            YOLO_SEGMENTATION_INPUT_SIZE,
+          ],
+        );
+        const outputs = await currentSession.run({ [currentSession.inputNames[0]!]: input });
         if (stopped) return;
 
         const outputTensors = Object.values(outputs);
@@ -292,39 +328,60 @@ export function YoloSegmentationOverlay({ source, active, mirror, mode }: Props)
           modeRef.current,
           mirrorRef.current,
           maskCanvas,
-          maskContext ?? maskCanvas.getContext("2d")!,
-          maskImage ?? new ImageData(1, 1),
+          maskContext,
+          maskImage,
         );
         setStatus("ready");
         setError("");
       } catch (caught) {
         if (stopped) return;
-        nextDelay = 500;
+        retryDelay = 1000;
         setStatus("error");
         setError(caught instanceof Error ? caught.message : "YOLO segmentation inference failed.");
+      } finally {
+        inferenceInFlight = false;
+        if (stopped) {
+          releaseSession();
+        } else {
+          scheduleNextFrame(
+            Math.max(
+              retryDelay,
+              MIN_INFERENCE_INTERVAL_MS - (performance.now() - lastInferenceAt),
+            ),
+          );
+        }
       }
-      timer = window.setTimeout(() => void runFrame(session), nextDelay);
     };
 
-    void loadSession()
-      .then((session) => {
-        if (stopped) return;
-        setStatus("ready");
-        void runFrame(session);
-      })
-      .catch((caught: unknown) => {
-        if (stopped) return;
-        setStatus("error");
-        setError(
-          caught instanceof Error
-            ? caught.message
-            : "Could not load the local YOLO segmentation model.",
-        );
-      });
+    loadTimer = window.setTimeout(() => {
+      void loadSession()
+        .then((loadedSession) => {
+          if (stopped) {
+            void loadedSession.release().catch((caught: unknown) => {
+              console.error("Could not release the YOLO segmentation session:", caught);
+            });
+            return;
+          }
+          session = loadedSession;
+          setStatus("ready");
+          void runFrame();
+        })
+        .catch((caught: unknown) => {
+          if (stopped) return;
+          setStatus("error");
+          setError(
+            caught instanceof Error
+              ? caught.message
+              : "Could not load the local YOLO segmentation model.",
+          );
+        });
+    }, 0);
 
     return () => {
       stopped = true;
+      if (loadTimer !== null) window.clearTimeout(loadTimer);
       if (timer !== null) window.clearTimeout(timer);
+      if (!inferenceInFlight) releaseSession();
       inputCanvas.width = 0;
       inputCanvas.height = 0;
       maskCanvas.width = 0;

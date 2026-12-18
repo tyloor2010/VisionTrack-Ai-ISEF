@@ -151,18 +151,32 @@ function readPrototypeMask(
   channels: number,
   height: number,
   width: number,
+  box: Candidate["box"],
 ): Float32Array {
   const mask = new Float32Array(height * width);
   const planeSize = height * width;
-  for (let pixel = 0; pixel < planeSize; pixel += 1) {
-    let value = 0;
-    for (let channel = 0; channel < channels; channel += 1) {
-      const prototypeIndex = channelsFirst
-        ? channel * planeSize + pixel
-        : pixel * channels + channel;
-      value += (coefficients[channel] ?? 0) * (prototype.data[prototypeIndex] ?? 0);
+  const left = Math.max(0, Math.floor(box.x * width / YOLO_SEGMENTATION_INPUT_SIZE));
+  const top = Math.max(0, Math.floor(box.y * height / YOLO_SEGMENTATION_INPUT_SIZE));
+  const right = Math.min(
+    width,
+    Math.ceil((box.x + box.width) * width / YOLO_SEGMENTATION_INPUT_SIZE),
+  );
+  const bottom = Math.min(
+    height,
+    Math.ceil((box.y + box.height) * height / YOLO_SEGMENTATION_INPUT_SIZE),
+  );
+  for (let y = top; y < bottom; y += 1) {
+    for (let x = left; x < right; x += 1) {
+      const pixel = y * width + x;
+      let value = 0;
+      for (let channel = 0; channel < channels; channel += 1) {
+        const prototypeIndex = channelsFirst
+          ? channel * planeSize + pixel
+          : pixel * channels + channel;
+        value += (coefficients[channel] ?? 0) * (prototype.data[prototypeIndex] ?? 0);
+      }
+      mask[pixel] = sigmoid(value);
     }
-    mask[pixel] = sigmoid(value);
   }
   return mask;
 }
@@ -281,6 +295,7 @@ export function decodeYoloSegmentation(
           maskChannels,
           height,
           width,
+          candidate.box,
         );
       }
       return detection;

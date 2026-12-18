@@ -41,7 +41,8 @@ describe("YOLOv8 segmentation output decoding", () => {
     expect(decoded[1]?.score).toBeCloseTo(0.92);
     expect(decoded[1]?.box).toEqual({ x: 80, y: 90, width: 80, height: 100 });
     expect(decoded[1]?.mask).toHaveLength(64);
-    expect(decoded[1]?.mask?.[0]).toBeGreaterThan(0.5);
+    expect(decoded[1]?.mask?.[0]).toBe(0);
+    expect(decoded[1]?.mask?.[9]).toBeGreaterThan(0.5);
   });
 
   it("supports anchors-first outputs and suppresses duplicate boxes of the same class", () => {
