@@ -672,7 +672,7 @@ export function CameraDetection() {
   const [filter, setFilter] = useState("");
   const [threshold, setThreshold] = useState(75);
   const [showHud, setShowHud] = useState(true);
-  const [showHands, setShowHands] = useState(false);
+  const [showHands, setShowHands] = useState(true);
   const [showObjects, setShowObjects] = useState(true);
   const [showFaceMesh, setShowFaceMesh] = useState(false);
   const [faceMeshReady, setFaceMeshReady] = useState(false);
