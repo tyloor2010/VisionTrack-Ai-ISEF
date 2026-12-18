@@ -51,6 +51,9 @@ export type VisionEngineStatus = {
   faceLoading: boolean;
   handLoading: boolean;
   objectLoading: boolean;
+  faceFailed: boolean;
+  handFailed: boolean;
+  objectFailed: boolean;
   backend: string;
   warnings: string[];
 };
@@ -116,6 +119,9 @@ const visionStatus: VisionEngineStatus = {
   faceLoading: false,
   handLoading: false,
   objectLoading: false,
+  faceFailed: false,
+  handFailed: false,
+  objectFailed: false,
   backend: "UNINITIALIZED",
   warnings: [],
 };
@@ -507,6 +513,7 @@ export async function initializeVisionEngine(
 
   if (!visionStatus.faceReady && !faceInitializationPromise) {
     visionStatus.faceLoading = true;
+    visionStatus.faceFailed = false;
     visionStatus.backend = visionStatus.backend === "UNINITIALIZED" ? "INITIALIZING" : visionStatus.backend;
     notifyStatus();
     const faceTask = (async () => {
@@ -556,6 +563,7 @@ export async function initializeVisionEngine(
       notifyStatus();
     })().catch((error: unknown) => {
       visionStatus.faceLoading = false;
+      visionStatus.faceFailed = true;
       visionStatus.warnings.push(error instanceof Error ? error.message : "Face detector is unavailable");
       faceInitializationPromise = null;
       notifyStatus();
@@ -566,6 +574,7 @@ export async function initializeVisionEngine(
 
   if ((options.hands ?? true) && !visionStatus.handReady && !handInitializationPromise) {
     visionStatus.handLoading = true;
+    visionStatus.handFailed = false;
     notifyStatus();
     handInitializationPromise = (async () => {
       await yieldToMainThread();
@@ -574,6 +583,7 @@ export async function initializeVisionEngine(
       notifyStatus();
     })().catch((error: unknown) => {
       visionStatus.handLoading = false;
+      visionStatus.handFailed = true;
       visionStatus.warnings.push(error instanceof Error ? error.message : "Hand landmark detector is unavailable");
       console.error("[MediaPipe Hands] Worker initialization failed:", error);
       handInitializationPromise = null;
@@ -586,6 +596,7 @@ export async function initializeVisionEngine(
 
   if ((options.objects ?? true) && !visionStatus.objectReady && !objectInitializationPromise) {
     visionStatus.objectLoading = true;
+    visionStatus.objectFailed = false;
     notifyStatus();
     objectInitializationPromise = (async () => {
       await yieldToMainThread();
@@ -616,6 +627,7 @@ export async function initializeVisionEngine(
       notifyStatus();
     })().catch((error: unknown) => {
       visionStatus.objectLoading = false;
+      visionStatus.objectFailed = true;
       visionStatus.warnings.push(error instanceof Error ? error.message : "COCO-SSD object detector is unavailable");
       objectInitializationPromise = null;
       notifyStatus();
@@ -870,6 +882,7 @@ export function disposeHandEngine() {
   handInitializationPromise = null;
   visionStatus.handReady = false;
   visionStatus.handLoading = false;
+  visionStatus.handFailed = false;
 }
 
 export function disposeObjectEngine() {
@@ -889,6 +902,7 @@ export function disposeObjectEngine() {
   objectInitializationPromise = null;
   visionStatus.objectReady = false;
   visionStatus.objectLoading = false;
+  visionStatus.objectFailed = false;
 }
 
 export function disposeVisionEngine() {
@@ -898,6 +912,7 @@ export function disposeVisionEngine() {
   faceInitializationPromise = null;
   visionStatus.faceReady = false;
   visionStatus.faceLoading = false;
+  visionStatus.faceFailed = false;
 }
 
 export async function indexReferencePhoto(

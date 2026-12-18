@@ -351,6 +351,14 @@ function updateTracks<T>(
 }
 
 const mono = "font-mono text-[10px] uppercase tracking-[0.08em]";
+
+function getDetectorBadgeState(ready: boolean, loading: boolean, failed: boolean) {
+  if (ready) return { label: "READY", className: "text-[#10B981]" };
+  if (loading) return { label: "LOADING", className: "text-[#F5B727]" };
+  if (failed) return { label: "UNAVAILABLE", className: "text-[#EF4444]" };
+  return { label: "STANDBY", className: "text-muted-foreground" };
+}
+
 const CAMERA_AR: Record<string, string> = {
   "OPT-IN REFERENCE DATASET": "مجموعة الصور المرجعية بموافقة",
   "LOCAL CONSENT-VERIFIED INDEX": "فهرس محلي موثّق بالموافقة",
@@ -709,6 +717,21 @@ export function CameraDetection() {
   const [objectCount, setObjectCount] = useState(0);
   const [handCount, setHandCount] = useState(0);
   const [engineStatus, setEngineStatus] = useState(getVisionEngineStatus());
+  const faceBadge = getDetectorBadgeState(
+    engineStatus.faceReady,
+    engineStatus.faceLoading,
+    engineStatus.faceFailed,
+  );
+  const handBadge = getDetectorBadgeState(
+    engineStatus.handReady,
+    engineStatus.handLoading,
+    engineStatus.handFailed,
+  );
+  const objectBadge = getDetectorBadgeState(
+    engineStatus.objectReady,
+    engineStatus.objectLoading,
+    engineStatus.objectFailed,
+  );
   const [preflightVisible, setPreflightVisible] = useState(false);
   const [tensorCount, setTensorCount] = useState(0);
   const [peak, setPeak] = useState(0);
@@ -911,7 +934,7 @@ export function CameraDetection() {
               if (status.faceReady || status.handReady || status.objectReady) setEngineReady(true);
             }
           },
-          { hands: false, objects: false },
+          { hands: true, objects: true },
         );
         if (!cancelled && isMountedRef.current) {
           const status = getVisionEngineStatus();
@@ -2564,9 +2587,9 @@ export function CameraDetection() {
             </select>
           )}
           <span className={`${mono} hidden border border-[#2A2A2A] px-1.5 py-1 text-muted-foreground sm:inline-flex`}>{resolution}</span>
-          <span className={`${mono} border border-[#2A2A2A] px-1.5 py-1 text-[9px] ${engineStatus.faceReady ? "text-[#10B981]" : engineStatus.faceLoading ? "text-[#F5B727]" : "text-[#EF4444]"}`}>FACE: {engineStatus.faceReady ? "READY" : engineStatus.faceLoading ? "LOADING" : "UNAVAILABLE"}</span>
-          <span className={`${mono} border border-[#2A2A2A] px-1.5 py-1 text-[9px] ${engineStatus.handReady ? "text-[#10B981]" : engineStatus.handLoading ? "text-[#F5B727]" : "text-[#EF4444]"}`}>HANDS: {engineStatus.handReady ? "READY" : engineStatus.handLoading ? "LOADING" : "UNAVAILABLE"}</span>
-          <span className={`${mono} border border-[#2A2A2A] px-1.5 py-1 text-[9px] ${engineStatus.objectReady ? "text-[#10B981]" : engineStatus.objectLoading ? "text-[#F5B727]" : "text-[#EF4444]"}`}>OBJECTS: {engineStatus.objectReady ? "READY" : engineStatus.objectLoading ? "LOADING" : "UNAVAILABLE"}</span>
+          <span className={`${mono} border border-[#2A2A2A] px-1.5 py-1 text-[9px] ${faceBadge.className}`}>FACE: {faceBadge.label}</span>
+          <span className={`${mono} border border-[#2A2A2A] px-1.5 py-1 text-[9px] ${handBadge.className}`}>HANDS: {handBadge.label}</span>
+          <span className={`${mono} border border-[#2A2A2A] px-1.5 py-1 text-[9px] ${objectBadge.className}`}>OBJECTS: {objectBadge.label}</span>
           <span className={`${mono} hidden border border-[#2A2A2A] px-1.5 py-1 text-[9px] text-[#F5B727] sm:inline-flex`}>REF: {indexedCount}/{referencePhotoCount}</span>
           <span className={`${mono} hidden text-[9px] sm:inline-flex ${running ? "text-[#10B981]" : "text-muted-foreground"}`}>{running ? "● LIVE" : "○ STANDBY"}</span>
           <button onClick={cyclePerformanceMode} className={`${mono} max-w-full truncate border border-[#F5B727]/40 px-1.5 py-1 text-[9px] text-[#F5B727]`} aria-label="Change performance mode">{performanceLabel}</button>
@@ -2649,17 +2672,20 @@ export function CameraDetection() {
                     </div>
                     <div className="space-y-2 font-mono text-[10px] uppercase tracking-[0.06em]">
                       {([
-                        ["Face Recognition Engine", engineStatus.faceReady, engineStatus.faceLoading, true],
-                        ["Hand Skeleton 21-PT Engine", engineStatus.handReady, engineStatus.handLoading, showHands],
-                        ["Object Detector 80-Class", engineStatus.objectReady, engineStatus.objectLoading, showObjects],
-                      ] as const).map(([label, ready, loading, enabled]) => (
-                        <div key={label} className="flex items-center justify-between gap-3 border-t border-[#2A2A2A] pt-2">
-                          <span className="min-w-0 text-muted-foreground">{label}</span>
-                          <span className={enabled ? ready ? "shrink-0 text-[#10B981]" : loading ? "shrink-0 text-[#F5B727]" : "shrink-0 text-[#EF4444]" : "shrink-0 text-muted-foreground"}>
-                            {!enabled ? "DISABLED" : ready ? "READY" : loading ? "LOADING..." : "UNAVAILABLE"}
-                          </span>
-                        </div>
-                      ))}
+                        ["Face Recognition Engine", engineStatus.faceReady, engineStatus.faceLoading, engineStatus.faceFailed, true],
+                        ["Hand Skeleton 21-PT Engine", engineStatus.handReady, engineStatus.handLoading, engineStatus.handFailed, showHands],
+                        ["Object Detector 80-Class", engineStatus.objectReady, engineStatus.objectLoading, engineStatus.objectFailed, showObjects],
+                      ] as const).map(([label, ready, loading, failed, enabled]) => {
+                        const badge = getDetectorBadgeState(ready, loading, failed);
+                        return (
+                          <div key={label} className="flex items-center justify-between gap-3 border-t border-[#2A2A2A] pt-2">
+                            <span className="min-w-0 text-muted-foreground">{label}</span>
+                            <span className={`shrink-0 ${enabled ? badge.className : "text-muted-foreground"}`}>
+                              {enabled ? badge.label : "DISABLED"}
+                            </span>
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                 </div>
