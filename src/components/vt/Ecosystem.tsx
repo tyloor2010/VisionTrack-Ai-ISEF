@@ -2,18 +2,6 @@ import { useLang } from "@/lib/i18n";
 
 export const EDITION_LINKS = [
   {
-    name: "VisionTrack AI — Main Edition (ISEF)",
-    nameAr: "VisionTrack AI — الإصدار الرئيسي (ISEF)",
-    shortName: "Main Edition (ISEF)",
-    url: "https://visiontrackai.site/",
-    description:
-      "Offline-first edge AI vision platform with YOLOv8n instance segmentation, object detection, and ESP32-CAM streaming.",
-    descriptionAr:
-      "منصة رؤية حاسوبية تعمل دون اتصال أولًا، مع تقسيم YOLOv8n واكتشاف الأجسام وبث ESP32-CAM.",
-    launchLabel: "Launch Main Edition",
-    launchLabelAr: "إطلاق الإصدار الرئيسي",
-  },
-  {
     name: "VisionTrack AI — Space Edition",
     nameAr: "VisionTrack AI — إصدار الفضاء",
     shortName: "Space Edition",
