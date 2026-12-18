@@ -33,5 +33,6 @@ for (const [sourcePath, targetPath] of [
 }
 
 await access(resolve(root, "public/models/face-mesh/face_landmarker.task"));
+await access(resolve(root, "public/models/efficientdet_lite2.tflite"));
 
 console.log("Verified bundled MediaPipe Hands, Object Detector, and FaceLandmarker assets.");

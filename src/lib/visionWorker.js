@@ -22,7 +22,7 @@ async function loadFileset(basePath) {
 }
 
 async function createLandmarker(fileset, selectedDelegate, selectedModelPath) {
-  const landmarker = await HandLandmarker.createFromOptions(fileset, {
+  return HandLandmarker.createFromOptions(fileset, {
     baseOptions: {
       modelAssetPath: selectedModelPath,
       delegate: selectedDelegate,
@@ -33,10 +33,6 @@ async function createLandmarker(fileset, selectedDelegate, selectedModelPath) {
     minHandPresenceConfidence: 0.5,
     minTrackingConfidence: 0.5,
   });
-  if (typeof OffscreenCanvas !== "undefined") {
-    landmarker.detectForVideo(new OffscreenCanvas(160, 120), performance.now());
-  }
-  return landmarker;
 }
 
 async function createLandmarkerWithTimeout(fileset, selectedDelegate, selectedModelPath, timeoutMs) {
@@ -75,7 +71,12 @@ async function initialize() {
           let gpuError;
           try {
             const gpuFileset = await loadFileset(wasmBase);
-            handLandmarker = await createLandmarkerWithTimeout(gpuFileset, "GPU", modelPath, 2500);
+            handLandmarker = await createLandmarkerWithTimeout(
+              gpuFileset,
+              "GPU",
+              modelPath,
+              10_000,
+            );
             delegate = "GPU";
             scope.postMessage({ type: "ready", delegate });
             return;
@@ -83,10 +84,18 @@ async function initialize() {
             gpuError = error;
             handLandmarker?.close();
             handLandmarker = undefined;
+            console.error(
+              `[MediaPipe Hands] GPU initialization failed: ${error instanceof Error ? error.message : String(error)}; retrying on CPU.`,
+            );
           }
           try {
             const cpuFileset = await loadFileset(wasmBase);
-            handLandmarker = await createLandmarkerWithTimeout(cpuFileset, "CPU", modelPath, 25_000);
+            handLandmarker = await createLandmarkerWithTimeout(
+              cpuFileset,
+              "CPU",
+              modelPath,
+              40_000,
+            );
             delegate = "CPU";
             scope.postMessage({ type: "ready", delegate });
             return;

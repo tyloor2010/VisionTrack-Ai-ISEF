@@ -375,7 +375,7 @@ function initHandWorker() {
       activeWorker.terminate();
       if (handWorker === activeWorker) handWorker = null;
       reject(new Error("Hand landmark worker initialization timed out"));
-    }, 30_000);
+    }, 80_000);
     activeWorker.onmessage = (event: MessageEvent<HandWorkerResponse>) => {
       const message = event.data;
       if (message.type === "ready") {
@@ -430,7 +430,7 @@ function initObjectWorker() {
       activeWorker.terminate();
       if (objectWorker === activeWorker) objectWorker = null;
       reject(new Error("EfficientDet object worker initialization timed out"));
-    }, 35_000);
+    }, 75_000);
     activeWorker.onmessage = (event: MessageEvent<ObjectWorkerResponse>) => {
       const message = event.data;
       if (message.type === "ready") {
@@ -569,12 +569,13 @@ export async function initializeVisionEngine(
     notifyStatus();
     handInitializationPromise = (async () => {
       await yieldToMainThread();
-      await withTimeout("MediaPipe HandLandmarker", initHandWorker, 35_000);
+      await withTimeout("MediaPipe HandLandmarker", initHandWorker, 85_000);
       visionStatus.handLoading = false;
       notifyStatus();
     })().catch((error: unknown) => {
       visionStatus.handLoading = false;
       visionStatus.warnings.push(error instanceof Error ? error.message : "Hand landmark detector is unavailable");
+      console.error("[MediaPipe Hands] Worker initialization failed:", error);
       handInitializationPromise = null;
       notifyStatus();
       throw error;
@@ -590,14 +591,15 @@ export async function initializeVisionEngine(
       await yieldToMainThread();
       await yieldToMainThread();
       await yieldToMainThread();
-      onProgress("LOADING EFFICIENTDET LITE0", 62);
+      onProgress("LOADING EFFICIENTDET LITE2", 62);
       let detectorError: unknown;
       try {
-        await withTimeout("MediaPipe EfficientDet Lite0 worker", initObjectWorker, 36_000);
+        await withTimeout("MediaPipe EfficientDet Lite2 worker", initObjectWorker, 80_000);
       } catch (error) {
         detectorError = error;
+        console.error("[EfficientDet] Worker initialization failed:", error);
         visionStatus.warnings.push(
-          `Local EfficientDet Lite0 initialization failed: ${error instanceof Error ? error.message : String(error)}; falling back to local COCO-SSD.`,
+          `Local EfficientDet Lite2 initialization failed: ${error instanceof Error ? error.message : String(error)}; falling back to local COCO-SSD.`,
         );
       }
 
@@ -605,7 +607,7 @@ export async function initializeVisionEngine(
         await loadCocoObjectModel();
         if (detectorError) {
           visionStatus.warnings.push(
-            `Local COCO-SSD is active after EfficientDet failed: ${detectorError instanceof Error ? detectorError.message : String(detectorError)}`,
+            `Local COCO-SSD is active after EfficientDet Lite2 failed: ${detectorError instanceof Error ? detectorError.message : String(detectorError)}`,
           );
         }
       }

@@ -9,13 +9,52 @@ const wasmBase = new URL(
   scope.location.origin,
 ).href;
 const modelAssetPath = new URL(
-  `${import.meta.env.BASE_URL}models/object-detector/efficientdet_lite2.tflite`,
+  `${import.meta.env.BASE_URL}models/efficientdet_lite2.tflite`,
   scope.location.origin,
 ).href;
 async function loadFileset() {
   const wasmModuleUrl = new URL("vision_wasm_module_internal.js", wasmBase).href;
   await import(/* @vite-ignore */ wasmModuleUrl);
   return FilesetResolver.forVisionTasks(wasmBase, true);
+}
+
+async function createDetectorWithTimeout(fileset, selectedDelegate, options, timeoutMs) {
+  let timedOut = false;
+  let timeoutId;
+  const creation = ObjectDetector.createFromOptions(fileset, {
+    ...options,
+    baseOptions: { modelAssetPath, delegate: selectedDelegate },
+  }).then((detector) => {
+    if (timedOut) {
+      detector.close();
+      return null;
+    }
+    return detector;
+  });
+
+  try {
+    const detector = await Promise.race([
+      creation,
+      new Promise((_, reject) => {
+        timeoutId = setTimeout(() => {
+          timedOut = true;
+          reject(
+            new Error(
+              `${selectedDelegate} ObjectDetector initialization timed out after ${timeoutMs}ms`,
+            ),
+          );
+        }, timeoutMs);
+      }),
+    ]);
+    if (!detector) {
+      throw new Error(
+        `${selectedDelegate} ObjectDetector finished after its initialization timeout`,
+      );
+    }
+    return detector;
+  } finally {
+    clearTimeout(timeoutId);
+  }
 }
 
 async function initialize() {
@@ -26,28 +65,34 @@ async function initialize() {
       scoreThreshold: 0.30,
       maxResults: 30,
     };
+    const failures = [];
 
-    try {
-      if (typeof OffscreenCanvas === "undefined") throw new Error("OffscreenCanvas is unavailable");
-      objectDetector = await ObjectDetector.createFromOptions(fileset, {
-        ...options,
-        baseOptions: { modelAssetPath, delegate: "CPU" },
-        canvas: new OffscreenCanvas(1, 1),
-      });
-      delegate = "CPU";
-    } catch (gpuError) {
-      console.error(
-        `[EfficientDet] GPU initialization failed: ${gpuError instanceof Error ? gpuError.message : String(gpuError)}; retrying on CPU.`,
-      );
-      objectDetector?.close();
-      objectDetector = await ObjectDetector.createFromOptions(fileset, {
-        ...options,
-        baseOptions: { modelAssetPath, delegate: "CPU" },
-      });
-      delegate = "CPU";
+    for (const selectedDelegate of ["GPU", "CPU"]) {
+      try {
+        const timeoutMs = selectedDelegate === "GPU" ? 10_000 : 60_000;
+        objectDetector = await createDetectorWithTimeout(
+          fileset,
+          selectedDelegate,
+          options,
+          timeoutMs,
+        );
+        delegate = selectedDelegate;
+        break;
+      } catch (error) {
+        objectDetector?.close();
+        objectDetector = undefined;
+        const message = error instanceof Error ? error.message : String(error);
+        failures.push(`${selectedDelegate}: ${message}`);
+        console.error(`[EfficientDet] ${selectedDelegate} initialization failed: ${message}`);
+      }
     }
 
-    // skip blocking warmup
+    if (!objectDetector) {
+      throw new Error(
+        `ObjectDetector could not initialize with GPU or CPU (${failures.join(" | ")})`,
+      );
+    }
+
     console.info(`[EfficientDet] Ready with ${delegate}; model: ${modelAssetPath}`);
     scope.postMessage({ type: "ready", delegate });
   } catch (error) {
