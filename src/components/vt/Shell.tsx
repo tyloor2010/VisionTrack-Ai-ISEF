@@ -7,6 +7,7 @@ import { btnClass } from "./ui";
 import { useLang } from "@/lib/i18n";
 import { NoteBell } from "./OpsBar";
 import { useAuth } from "@/lib/auth";
+import { EDITION_LINKS } from "./Ecosystem";
 
 export function Navbar() {
   const { t, lang } = useLang();
@@ -124,6 +125,11 @@ export function Footer() {
           <Link to="/report" className="block hover:text-primary">{t("Report", "إبلاغ")}</Link>
           <Link to="/registry" className="block hover:text-primary">{t("Safe registry", "السجل الآمن")}</Link>
           <Link to="/security" className="block hover:text-primary">{t("Security", "الأمان")}</Link>
+          {EDITION_LINKS.map((edition) => (
+            <a key={edition.url} href={edition.url} target="_blank" rel="noopener noreferrer" className="block hover:text-primary">
+              {edition.shortName}
+            </a>
+          ))}
         </div>
         <div className="text-sm">
           <p className="border-s-2 border-warning ps-3 text-muted-foreground">
