@@ -6,6 +6,8 @@ export const EDITION_LINKS = [
     nameAr: "VisionTrack AI — إصدار الفضاء",
     shortName: "Space Edition",
     url: "https://tyloor2010.github.io/VisionTrackAi-Space-Edition/",
+    image: "images/orbital-edition.jpg",
+    imageAlt: "VisionTrack AI — Space Edition (Orbital)",
     description: "Orbital & Low Earth Orbit space debris detection and edge-AI tracking showcase.",
     descriptionAr:
       "عرض لرصد الحطام الفضائي في المدار الأرضي المنخفض وتتبعِه باستخدام ذكاء اصطناعي طرفي.",
@@ -17,6 +19,8 @@ export const EDITION_LINKS = [
     nameAr: "VisionTrack AI — إصدار المرور",
     shortName: "Traffic Edition",
     url: "https://tyloor2010.github.io/visiontrackai-traffic-edition/",
+    image: "images/traffic-edition.jpg",
+    imageAlt: "VisionTrack AI — Traffic Edition (Vision Box)",
     description:
       "Real-time traffic regulation, vehicle counting, violation detection, and smart road monitoring.",
     descriptionAr: "تنظيم حركة المرور لحظيًا، وعدّ المركبات، ورصد المخالفات، ومراقبة الطرق الذكية.",
@@ -42,13 +46,21 @@ export function EcosystemSection() {
             {t("VisionTrack AI Ecosystem", "منظومة VisionTrack AI")}
           </h2>
         </div>
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid items-stretch gap-4 md:grid-cols-2">
           {EDITION_LINKS.map((edition) => (
             <article
               key={edition.url}
               className="flex h-full flex-col border border-border bg-background/60 p-5 transition-colors hover:border-primary/60 sm:p-6"
             >
               <h3 className="text-lg font-bold">{t(edition.name, edition.nameAr)}</h3>
+              <div className="group mt-4 overflow-hidden rounded-md border border-white/10">
+                <img
+                  src={`${import.meta.env.BASE_URL}${edition.image}`}
+                  alt={edition.imageAlt}
+                  loading="lazy"
+                  className="aspect-video w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                />
+              </div>
               <p className="mt-2 flex-1 text-sm leading-relaxed text-muted-foreground">
                 {t(edition.description, edition.descriptionAr)}
               </p>
