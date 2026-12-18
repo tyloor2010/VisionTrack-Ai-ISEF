@@ -120,7 +120,7 @@ export function processVehicleTracking(
           trackId: bestId,
           status: updated.status,
           velocityPxPerSec: updated.velocityPxPerSec,
-          imageDataUrl: snapshot,
+          ...(snapshot ? { imageDataUrl: snapshot } : {}),
         });
       }
     } else {
@@ -150,7 +150,7 @@ export function processVehicleTracking(
         trackId,
         status: created.status,
         velocityPxPerSec: 0,
-        imageDataUrl: snapshot,
+        ...(snapshot ? { imageDataUrl: snapshot } : {}),
       });
     }
   }

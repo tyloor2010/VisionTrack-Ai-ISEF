@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { useLang } from "@/lib/i18n";
+import { YoloSegmentationOverlay } from "@/components/vt/YoloSegmentationOverlay";
 import {
   getActiveReferencePhotos,
   getPrimaryReferenceProfiles,
@@ -351,6 +352,7 @@ const CAMERA_AR: Record<string, string> = {
   "SHOW 478-PT DENSE FACE MESH": "إظهار شبكة الوجه الكثيفة (478 نقطة)",
   "SHOW HAND & FINGER SKELETON (21-PT)": "إظهار هيكل اليد والأصابع (21 نقطة)",
   "SHOW OBJECT & VEHICLE DETECTION (80-CLASS)": "إظهار اكتشاف الأجسام والمركبات (80 فئة)",
+  "SHOW INSTANCE SEGMENTATION MASKS (YOLOV8N-SEG)": "إظهار أقنعة تقسيم الكائنات (YOLOv8n-seg)",
   "MIRROR WEBCAM FEED": "عكس صورة الكاميرا",
   "START CAMERA DETECTION": "بدء كشف الكاميرا",
   "STOP CAMERA": "إيقاف الكاميرا",
@@ -670,6 +672,7 @@ export function CameraDetection() {
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
   const [deviceId, setDeviceId] = useState("");
   const [cameraSource, setCameraSource] = useState<"local" | "esp32">("local");
+  const [segmentationMode, setSegmentationMode] = useState<"boxes" | "masks">("boxes");
   const [captureResolution, setCaptureResolution] = useState<"640x480" | "1280x720">("1280x720");
   const [sourceReady, setSourceReady] = useState(false);
   const [esp32Url, setEsp32Url] = useState("http://192.168.1.50:81/stream");
@@ -2380,6 +2383,17 @@ export function CameraDetection() {
               <input type="checkbox" checked={checked} onChange={(event) => setter(event.target.checked)} className="h-4 w-4 accent-[#10B981]" />
             </label>
           ))}
+          <label className="mt-3 flex cursor-pointer items-center justify-between gap-3">
+            <span className={`${mono} text-muted-foreground`}>
+              {cameraLabel("SHOW INSTANCE SEGMENTATION MASKS (YOLOV8N-SEG)", lang)}
+            </span>
+            <input
+              type="checkbox"
+              checked={segmentationMode === "masks"}
+              onChange={(event) => setSegmentationMode(event.target.checked ? "masks" : "boxes")}
+              className="h-4 w-4 shrink-0 accent-[#10B981]"
+            />
+          </label>
         </div>
       </aside>
 
@@ -2493,6 +2507,12 @@ export function CameraDetection() {
                 className={`absolute inset-0 h-full w-full object-cover md:object-contain ${cameraSource === "esp32" ? "" : "hidden"} ${mirror ? "-scale-x-100" : ""}`}
               />
               <canvas ref={canvasRef} className="pointer-events-none absolute inset-0 z-10 h-full w-full object-cover md:object-contain" />
+              <YoloSegmentationOverlay
+                source={cameraSource === "local" ? videoRef.current : imageRef.current}
+                active={running && sourceReady}
+                mirror={mirror}
+                mode={segmentationMode}
+              />
               {preflightVisible && (
                 <div className="absolute inset-0 z-30 grid place-items-center bg-[#0D0D0D]/95 p-4">
                   <div className="w-full max-w-sm border border-[#F5B727]/40 bg-[#141414] p-4 shadow-xl">
@@ -2718,6 +2738,17 @@ export function CameraDetection() {
                 <input type="checkbox" checked={checked} onChange={(event) => setter(event.target.checked)} className="h-5 w-5 shrink-0 accent-[#10B981]" />
               </label>
             ))}
+            <label className="flex min-h-10 items-center justify-between gap-3">
+              <span className={`${mono} text-muted-foreground`}>
+                {cameraLabel("SHOW INSTANCE SEGMENTATION MASKS (YOLOV8N-SEG)", lang)}
+              </span>
+              <input
+                type="checkbox"
+                checked={segmentationMode === "masks"}
+                onChange={(event) => setSegmentationMode(event.target.checked ? "masks" : "boxes")}
+                className="h-5 w-5 shrink-0 accent-[#10B981]"
+              />
+            </label>
             <button onClick={cyclePerformanceMode} className={`${mono} w-full border border-[#F5B727]/40 px-2 py-2 text-[#F5B727]`}>{performanceLabel}</button>
           </div>
         </details>

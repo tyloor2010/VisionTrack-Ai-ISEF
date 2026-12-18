@@ -37,6 +37,7 @@ dist-ssr
 playwright-report/
 test-results/
 server/models/*.onnx
+.vt-local-db.json
 
 .agents/
 .replit
