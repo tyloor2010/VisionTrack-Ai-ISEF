@@ -2429,7 +2429,7 @@ export function CameraDetection() {
     : captureResolution;
 
   return (
-    <div className="fixed inset-x-0 top-[57px] bottom-0 z-30 grid min-w-0 max-w-full grid-cols-1 grid-rows-[auto_auto_auto] items-start overflow-x-hidden overflow-y-auto bg-[#121212] text-foreground lg:top-16 xl:grid-rows-1 xl:grid-cols-[260px_minmax(0,1fr)_280px] xl:items-stretch xl:overflow-hidden">
+    <div className="fixed inset-x-0 top-[57px] bottom-0 z-30 grid min-h-0 min-w-0 max-w-full grid-cols-1 grid-rows-[auto_auto_auto] items-start overflow-x-hidden overflow-y-auto [overflow-anchor:none] bg-[#121212] text-foreground lg:top-[65px] xl:top-[65px] xl:bottom-auto xl:h-[calc(100dvh-65px)] xl:grid-rows-1 xl:grid-cols-[260px_minmax(0,1fr)_280px] xl:items-stretch xl:overflow-hidden">
       <aside className="order-3 hidden min-h-0 min-w-0 flex-col border-e border-[#2A2A2A] bg-[#141414] xl:order-1 xl:flex">
         <div className="flex h-12 shrink-0 items-center justify-between border-b border-[#2A2A2A] px-3">
           <div>
@@ -2543,8 +2543,8 @@ export function CameraDetection() {
         </div>
       </aside>
 
-      <main className="relative z-0 order-1 flex min-h-0 w-full min-w-0 max-w-full flex-col overflow-x-hidden bg-[#121212] xl:order-2">
-        <div className="flex min-h-12 max-w-full shrink-0 flex-wrap items-center gap-1 overflow-x-hidden border-b border-[#2A2A2A] px-2 py-1.5 lg:h-auto lg:min-h-12 lg:gap-1.5 lg:px-2 lg:py-1">
+      <main className="relative z-0 order-1 flex min-h-0 w-full min-w-0 max-w-full flex-col overflow-x-hidden [overflow-anchor:none] bg-[#121212] xl:order-2 xl:overflow-hidden">
+        <div className="sticky top-0 z-20 flex min-h-12 max-w-full shrink-0 flex-wrap items-center gap-1 overflow-x-hidden border-b border-[#2A2A2A] bg-[#121212] px-2 py-1.5 lg:h-auto lg:min-h-12 lg:gap-1.5 lg:px-2 lg:py-1">
           {!running ? (
             <button aria-label={cameraLabel("START CAMERA DETECTION", lang)} disabled={isStartingRef.current} onClick={() => void startCamera()} className={`${mono} flex h-9 shrink-0 items-center gap-2 rounded-sm bg-[#F5B727] px-3 font-bold text-black disabled:cursor-not-allowed disabled:opacity-50`}>
               <Video className="h-4 w-4" /><span className="hidden sm:inline">{cameraLabel("START CAMERA DETECTION", lang)}</span>
@@ -2587,9 +2587,9 @@ export function CameraDetection() {
             </select>
           )}
           <span className={`${mono} hidden border border-[#2A2A2A] px-1.5 py-1 text-muted-foreground sm:inline-flex`}>{resolution}</span>
-          <span className={`${mono} border border-[#2A2A2A] px-1.5 py-1 text-[9px] ${faceBadge.className}`}>FACE: {faceBadge.label}</span>
-          <span className={`${mono} border border-[#2A2A2A] px-1.5 py-1 text-[9px] ${handBadge.className}`}>HANDS: {handBadge.label}</span>
-          <span className={`${mono} border border-[#2A2A2A] px-1.5 py-1 text-[9px] ${objectBadge.className}`}>OBJECTS: {objectBadge.label}</span>
+          <span className={`${mono} inline-flex min-w-[8ch] justify-center border border-[#2A2A2A] px-1.5 py-1 text-[9px] ${faceBadge.className}`}>FACE: {faceBadge.label}</span>
+          <span className={`${mono} inline-flex min-w-[8ch] justify-center border border-[#2A2A2A] px-1.5 py-1 text-[9px] ${handBadge.className}`}>HANDS: {handBadge.label}</span>
+          <span className={`${mono} inline-flex min-w-[8ch] justify-center border border-[#2A2A2A] px-1.5 py-1 text-[9px] ${objectBadge.className}`}>OBJECTS: {objectBadge.label}</span>
           <span className={`${mono} hidden border border-[#2A2A2A] px-1.5 py-1 text-[9px] text-[#F5B727] sm:inline-flex`}>REF: {indexedCount}/{referencePhotoCount}</span>
           <span className={`${mono} hidden text-[9px] sm:inline-flex ${running ? "text-[#10B981]" : "text-muted-foreground"}`}>{running ? "● LIVE" : "○ STANDBY"}</span>
           <button onClick={cyclePerformanceMode} className={`${mono} max-w-full truncate border border-[#F5B727]/40 px-1.5 py-1 text-[9px] text-[#F5B727]`} aria-label="Change performance mode">{performanceLabel}</button>
