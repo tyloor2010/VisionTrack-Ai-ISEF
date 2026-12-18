@@ -1,4 +1,12 @@
 @echo off
-cd /d "%~dp0"
-start "" "http://localhost:3000"
-npx vite preview --port 3000 --host
+title VisionTrack AI - Local Server
+echo Closing any old process on port 5000...
+for /f "tokens=5" %%a in ('netstat -aon ^| findstr :5000 ^| findstr LISTENING') do taskkill /f /pid %%a >nul 2>&1
+
+cd /d "C:\Users\Admin\VisionTrack-Ai-ISEF"
+echo Syncing latest updates from GitHub (main)...
+git pull origin main || echo No internet or sync skipped, starting offline...
+
+echo Starting VisionTrack AI local server...
+start "" cmd /c "timeout /t 4 >nul && start http://localhost:5000/camera-detection"
+npm run dev
